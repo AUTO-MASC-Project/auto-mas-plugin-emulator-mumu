@@ -182,6 +182,14 @@ async function prepareMumu(context: EmulatorPrepareContext) {
 export const mumuDriver: EmulatorDriver = {
   label: 'MuMu 多开器',
   commandField: { label: 'MuMuManager.exe', hint: '选择 MuMu 多开器程序，具体实例在托管配置中选择。' },
+  // The player executable beside the manager tells the MuMu version; older layouts fall back to the manager.
+  async versionFile(command) {
+    for (const name of ['MuMuPlayer.exe', 'MuMuNxMain.exe']) {
+      const candidate = join(dirname(command), name)
+      if ((await stat(candidate).catch(() => undefined))?.isFile()) return candidate
+    }
+    return command
+  },
   command: mumuCommand,
   discovery: { commands: ['MuMuManager.exe', 'nx_main/MuMuManager.exe', 'shell/MuMuManager.exe'], roots: ['MuMuPlayer', 'Netease/MuMuPlayer-12.0'], keywords: ['MuMu'] },
   async list(command, runtime, signal) {

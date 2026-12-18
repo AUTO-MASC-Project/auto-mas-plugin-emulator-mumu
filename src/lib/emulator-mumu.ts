@@ -1,8 +1,9 @@
 import { stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join, win32 } from 'node:path'
-import { isTcp, sameAdbEndpoint, waitReady } from '@auto-mas/plugin-sdk/server/emulator-connection'
-import { instanceIndex as mumuIndex } from '../shared/emulator-managers.ts'
-import type { MumuDriver, TargetHost } from '@auto-mas/plugin-sdk/server/targets'
+import {
+  instanceIndex as mumuIndex, isTcp, sameAdbEndpoint, waitReady,
+  type EmulatorDriver, type EmulatorPrepareContext, type EnvironmentHost as TargetHost,
+} from '@auto-mas/plugin-sdk/server/environment'
 import type { Input } from '@auto-mas/plugin-sdk/server/ui'
 
 function record(value: unknown): Input {
@@ -93,10 +94,10 @@ function mumuAndroidReady(info: Input) {
   return info.is_android_started === true || info.is_process_started === true && info.player_state === 'start_finished'
 }
 
-const prepareMumu: MumuDriver['prepare'] = async (emulator, index, runtime, signal, undo, options, probeAdb) => {
+async function prepareMumu(context: EmulatorPrepareContext) {
+  const { profile: emulator, index, command, host: runtime, signal, undo, options, probeAdb } = context
   if (runtime.platform !== 'win32') throw new Error('MuMu 模拟器管理仅适用于 Windows')
   const { log, claimAdb } = options
-  const command = mumuCommand(emulator.command)
   const adbPath = emulator.adbPath || await mumuAdbPath(command)
   async function inspect(request: AbortSignal) {
     const [info] = await mumuInfo(runtime, command, index, request)
@@ -122,7 +123,7 @@ const prepareMumu: MumuDriver['prepare'] = async (emulator, index, runtime, sign
     if (managerPid !== undefined) return managerPid
     if (!mumuAndroidReady(info)) return undefined
     const reported = address === undefined ? await adbAddress(info, request) : address
-    if (reported) return runtime.mumuAdbOwner ? runtime.mumuAdbOwner(reported, request) : mumuAdbOwner(runtime, reported, request)
+    if (reported) return mumuAdbOwner(runtime, reported, request)
   }
 
   const initial = await inspect(signal)
@@ -178,10 +179,13 @@ const prepareMumu: MumuDriver['prepare'] = async (emulator, index, runtime, sign
   return { address, adbPath }
 }
 
-export const mumuDriver: MumuDriver = {
+export const mumuDriver: EmulatorDriver = {
+  label: 'MuMu 多开器',
+  commandField: { label: 'MuMuManager.exe', hint: '选择 MuMu 多开器程序，具体实例在托管配置中选择。' },
   command: mumuCommand,
-  async list(runtime, command, signal) {
-    return (await mumuInfo(runtime, mumuCommand(command), 'all', signal)).map(row => ({
+  discovery: { commands: ['MuMuManager.exe', 'nx_main/MuMuManager.exe', 'shell/MuMuManager.exe'], roots: ['MuMuPlayer', 'Netease/MuMuPlayer-12.0'], keywords: ['MuMu'] },
+  async list(command, runtime, signal) {
+    return (await mumuInfo(runtime, command, 'all', signal)).map(row => ({
       index: mumuIndex(row.index)!,
       name: mumuText(row.name) || `MuMu 实例 ${row.index}`,
       running: mumuRunning(row),

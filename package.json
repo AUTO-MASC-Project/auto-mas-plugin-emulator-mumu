@@ -4,7 +4,7 @@
     "type": "git",
     "url": "git+https://github.com/AUTO-MASC-Project/auto-mas-plugin-emulator-mumu.git"
   },
-  "version": "0.2.1",
+  "version": "0.4.0",
   "author": {
     "name": "Alirea",
     "url": "https://github.com/Alirea10"
@@ -44,15 +44,12 @@
   },
   "autoMas": {
     "id": "emulator-mumu",
-    "abi": 1,
-    "hostDependencies": {
-      "cordis": "4.0.0-rc.13",
-      "@auto-mas/plugin-sdk": "~0.2.0"
-    }
+    "abi": 1
   },
   "peerDependencies": {
-    "@auto-mas/plugin-sdk": "~0.2.0",
-    "@auto-mas/runtime": "^0.12.0"
+    "@auto-mas/plugin-sdk": "~0.4.0",
+    "@auto-mas/runtime": "^0.14.0",
+    "cordis": "4.0.0-rc.13"
   },
   "packageManager": "yarn@4.14.1",
   "scripts": {

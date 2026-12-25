@@ -181,7 +181,7 @@ async function prepareMumu(context: EmulatorPrepareContext) {
 
 export const mumuDriver: EmulatorDriver = {
   label: 'MuMu 多开器',
-  commandField: { label: 'MuMuManager.exe', hint: '选择 MuMu 多开器程序，具体实例在托管配置中选择。' },
+  commandField: { label: 'MuMuManager.exe', hint: '选择 MuMu 多开器程序。' },
   // The player executable beside the manager tells the MuMu version; older layouts fall back to the manager.
   async versionFile(command) {
     for (const name of ['MuMuPlayer.exe', 'MuMuNxMain.exe']) {

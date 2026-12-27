@@ -95,7 +95,7 @@ function mumuAndroidReady(info: Input) {
 }
 
 async function prepareMumu(context: EmulatorPrepareContext) {
-  const { profile: emulator, index, command, host: runtime, signal, undo, options, probeAdb } = context
+  const { profile: emulator, index, command, host: runtime, signal, undo, options, close, probeAdb } = context
   if (runtime.platform !== 'win32') throw new Error('MuMu 模拟器管理仅适用于 Windows')
   const { log, claimAdb } = options
   const adbPath = emulator.adbPath || await mumuAdbPath(command)
@@ -129,30 +129,34 @@ async function prepareMumu(context: EmulatorPrepareContext) {
   const initial = await inspect(signal)
   const borrowed = mumuRunning(initial)
   let ownedPid: number | undefined
+  /** Closes the instance after the run. Unless the policy is `always`, only the one this run started. */
+  async function shutdown() {
+    const cleanup = AbortSignal.timeout(15000)
+    const current = await inspect(cleanup)
+    if (!mumuRunning(current)) return
+    const pid = await vmPid(current, cleanup)
+    if (close !== 'always' && (!ownedPid || pid !== ownedPid)) {
+      log(`未确认 MuMu 实例 ${index} 属于本轮运行，已保留现有实例`)
+      return
+    }
+    const stopped = await runtime.command(command, ['control', '-v', index, 'shutdown'], cleanup)
+    if (stopped.code) throw new Error(`无法关闭 MuMu 实例 ${index}`)
+    await waitReady(async () => {
+      const state = await inspect(cleanup)
+      const next = await vmPid(state, cleanup)
+      return !mumuRunning(state) || pid !== undefined && next !== undefined && next !== pid ? true : undefined
+    }, cleanup, runtime)
+    log(`已关闭${borrowed ? '' : '本轮启动的'} MuMu 实例 ${index} · ${emulator.name}`)
+  }
   if (borrowed) {
     log(`正在使用现有 MuMu 实例 ${index} · ${emulator.name}`)
+    if (close === 'always') undo.push(shutdown)
   } else {
     signal.throwIfAborted()
     // Launch is acknowledged by the manager, which exits separately from the VM.
     const launched = await runtime.command(command, ['control', '-v', index, 'launch'], AbortSignal.timeout(8000))
     if (launched.code) throw new Error(`MuMu 实例 ${index} 启动命令失败`)
-    undo.push(async () => {
-      const cleanup = AbortSignal.timeout(15000)
-      const current = await inspect(cleanup)
-      if (!mumuRunning(current)) return
-      if (!ownedPid || await vmPid(current, cleanup) !== ownedPid) {
-        log(`未确认 MuMu 实例 ${index} 属于本轮运行，已保留现有实例`)
-        return
-      }
-      const stopped = await runtime.command(command, ['control', '-v', index, 'shutdown'], cleanup)
-      if (stopped.code) throw new Error(`无法关闭本轮启动的 MuMu 实例 ${index}`)
-      await waitReady(async () => {
-        const state = await inspect(cleanup)
-        const pid = await vmPid(state, cleanup)
-        return !mumuRunning(state) || pid !== undefined && pid !== ownedPid ? true : undefined
-      }, cleanup, runtime)
-      log(`已关闭本轮启动的 MuMu 实例 ${index} · ${emulator.name}`)
-    })
+    if (close !== 'never') undo.push(shutdown)
     const acknowledged = await inspect(AbortSignal.timeout(4500))
     if (mumuRunning(acknowledged)) ownedPid = mumuVmPid(acknowledged)
     log(`已请求启动 MuMu 实例 ${index} · ${emulator.name}`)

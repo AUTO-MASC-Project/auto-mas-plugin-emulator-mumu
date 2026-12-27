@@ -33,7 +33,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "description": "MuMuPlayer instance support for AUTO-MAS",
+  "description": "MuMuPlayer instance support for MASzuran",
   "mas": {
     "hidden": false,
     "category": "game-management",
